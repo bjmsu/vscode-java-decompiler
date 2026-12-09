@@ -149,13 +149,19 @@ public class VineflowerDecompiler extends CachingDecompiler {
         List<Path> tmpFiles = new ArrayList<>();
         try {
             String[] result = {null};
+            int[][] mappingHolder = {null};
             IResultSaver saver = new IResultSaver() {
                 @Override public void saveFolder(String path) {}
                 @Override public void copyFile(String source, String path, String entry) {}
                 @Override public void saveClassFile(String path, String qualifiedName, String entryName, String content, int[] mapping) {
                     // capture only the outer class (not inner classes which end with $...)
-                    if (!entryName.contains("$")) result[0] = content;
-                    else if (result[0] == null) result[0] = content; // fallback if outer wasn't captured
+                    if (!entryName.contains("$")) {
+                        result[0] = content;
+                        mappingHolder[0] = mapping;
+                    } else if (result[0] == null) {
+                        result[0] = content; // fallback if outer wasn't captured
+                        mappingHolder[0] = mapping;
+                    }
                 }
                 @Override public void createArchive(String path, String name, Manifest mf) {}
                 @Override public void saveDirEntry(String path, String name, String entry) {}
@@ -182,7 +188,7 @@ public class VineflowerDecompiler extends CachingDecompiler {
 
             if (result[0] == null) return null;
             try {
-                return new LineNumberFormatter(result[0]).reformatFile() + "\n" + DECOMPILED_HEADER;
+                return new VineflowerLineFormatter(result[0], mappingHolder[0]).reformatFile() + "\n" + DECOMPILED_HEADER;
             } catch (Exception e) {
                 return result[0] + "\n" + DECOMPILED_HEADER;
             }
@@ -193,12 +199,14 @@ public class VineflowerDecompiler extends CachingDecompiler {
 
     private String runDecompiler(File classFile, File libraryJar) throws Exception {
         String[] result = {null};
+        int[][] mappingHolder = {null};
 
         IResultSaver saver = new IResultSaver() {
             @Override public void saveFolder(String path) {}
             @Override public void copyFile(String source, String path, String entry) {}
             @Override public void saveClassFile(String path, String qualifiedName, String entryName, String content, int[] mapping) {
                 result[0] = content;
+                mappingHolder[0] = mapping;
             }
             @Override public void createArchive(String path, String name, Manifest mf) {}
             @Override public void saveDirEntry(String path, String name, String entry) {}
@@ -215,7 +223,7 @@ public class VineflowerDecompiler extends CachingDecompiler {
         if (result[0] == null) return null;
 
         try {
-            return new LineNumberFormatter(result[0]).reformatFile() + "\n" + DECOMPILED_HEADER;
+            return new VineflowerLineFormatter(result[0], mappingHolder[0]).reformatFile() + "\n" + DECOMPILED_HEADER;
         } catch (Exception e) {
             return result[0] + "\n" + DECOMPILED_HEADER;
         }

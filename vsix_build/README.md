@@ -1,11 +1,17 @@
 # Decompile Java Pretty
 
-Decompile Java class files using [Procyon](https://github.com/mstrobel/procyon) (default) or [Vineflower](https://github.com/Vineflower/vineflower), with source line number alignment.
+Decompile Java class files using **[Vineflower](https://github.com/Vineflower/vineflower)** (default) or [Procyon](https://github.com/mstrobel/procyon), with source line number alignment.
 
 ## Features
 
+### 2026.12 (0.1.4)
+- **Vineflower is now the default decompiler engine** (`java.decompiler.engine` defaults to `vineflower`; switch back to `procyon` anytime)
+- **Dedicated `VineflowerLineFormatter`** — recursive AST-guided member reordering (`static {}`, inner classes/enums/records, methods) + bidirectional line number alignment with LNDS outlier filtering and next-member ceiling protection
+- **Improved Procyon `JavaParserFormater`** — supports Java 17+/21 syntax (`record`, `sealed`/`permits`, nested types), uses native `LineNumberPosition`, and fixes line alignment drift when output lines exceed original line numbers
+- **Smarter JAR / WAR / ZIP opening** — single-clicking an archive in the Explorer now shows a lightweight preview instead of immediately loading it; double-click, drag in, or right-click **Open as Decompiled JAR/WAR** to open
+
 ### 2026.05 (0.1.3)
-- **Dual decompiler engine: Procyon (default) + Vineflower** — switch with a single setting
+- **Dual decompiler engine: Vineflower (default) + Procyon** — switch with a single setting
 - **[Vineflower](https://github.com/Vineflower/vineflower)** — better Java 17+ support, sealed classes, records, pattern matching; line numbers aligned via native bytecode-to-source mapping
 - Added JAR / WAR / ZIP archive browser (TreeView in Explorer sidebar)
 - Added nested JAR browsing (e.g. `WEB-INF/lib/*.jar` inside a WAR)
@@ -20,8 +26,8 @@ Open **Settings** and search for `java.decompiler.engine`:
 
 | Value | Engine | Best for |
 |---|---|---|
-| `procyon` *(default)* | Procyon 0.6.0 | General use, stable output |
-| `vineflower` | Vineflower 1.11.1 | Java 17+ features, records, sealed classes |
+| `vineflower` *(default)* | Vineflower 1.11.1 | Java 17+ features, records, sealed classes |
+| `procyon` | Procyon 0.6.0 | General use, legacy fallback |
 
 The switch takes effect immediately — no restart required.
 
@@ -31,7 +37,7 @@ Open any `.class` file in a Java project — the decompiled source is shown auto
 To see it in action, right-click on a Java symbol for which you don't have the source code and choose **Go to Definition** (or Ctrl/Cmd+click). The decompiled code is displayed.
 
 ### Browse and decompile JAR / WAR / ZIP archives
-Drag a `.jar`, `.war`, or `.zip` file into VS Code, or right-click it in the Explorer and choose **Open as Decompiled JAR/WAR**.
+Double-click a `.jar`, `.war`, or `.zip` file in the Explorer, drag it into VS Code, or right-click it and choose **Open as Decompiled JAR/WAR** (single-clicking only shows a lightweight preview without loading the archive).
 
 - The file listing is shown in the editor
 - The **JAR / WAR Contents** panel in the Explorer sidebar shows the full directory tree
@@ -55,14 +61,20 @@ Windows file paths are automatically converted to WSL-compatible paths (`C:\...`
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `java.decompiler.engine` | `string` | `procyon` | Decompiler engine: `procyon` or `vineflower` |
+| `java.decompiler.engine` | `string` | `vineflower` | Decompiler engine: `vineflower` or `procyon` |
 
 ## Changelog
 
 ![sample](https://raw.githubusercontent.com/bjmsu/vscode-java-decompiler/master/vsix_build/sample.jpg "sample")
 
+### 0.1.4 (2026.12.09)
+- Changed default decompiler engine to **Vineflower** (`java.decompiler.engine` default: `vineflower`)
+- Added dedicated `VineflowerLineFormatter` with recursive AST member reordering, bidirectional line alignment, LNDS outlier spike filtering, and next-member ceiling protection
+- Reworked Procyon `JavaParserFormater` to preserve original lines, handle `record` / `enum` / `sealed` / nested types, consume `LineNumberPosition`, and support negative-gap line compaction
+- Changed `.jar` / `.war` / `.zip` Explorer behavior so single-click only shows a preview placeholder, while double-click, drag-and-drop, or right-click **Open as Decompiled JAR/WAR** opens the archive
+
 ### 0.1.3 (2026.05)
-- **Dual engine: Procyon (default) + [Vineflower](https://github.com/Vineflower/vineflower)**
+- **Dual engine: [Vineflower](https://github.com/Vineflower/vineflower) (default) + Procyon**
 - `java.decompiler.engine` setting to switch engines at runtime
 - Vineflower: line numbers aligned using `bytecode-source-mapping` + `__dump_original_lines__`
 - Spring Boot fat JAR support (`BOOT-INF/classes/` and loader classes)

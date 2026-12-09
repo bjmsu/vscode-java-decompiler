@@ -59,6 +59,6 @@ public class DecompilerDispatcher implements IDecompiler {
                 if (v != null) return !"procyon".equalsIgnoreCase(String.valueOf(v));
             }
         } catch (Exception ignored) {}
-        return false; // 默认 procyon
+        return true; // 默认 vineflower
     }
 }

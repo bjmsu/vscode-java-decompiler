@@ -14,6 +14,7 @@ import com.strobel.decompiler.DecompilationOptions;
 import com.strobel.decompiler.DecompilerSettings;
 import com.strobel.decompiler.ITextOutput;
 import com.strobel.decompiler.PlainTextOutput;
+import com.strobel.decompiler.languages.TypeDecompilationResults;
 import com.strobel.decompiler.languages.java.JavaFormattingOptions;
 
 import java.io.InputStream;
@@ -134,16 +135,16 @@ public class ProcyonDecompiler extends CachingDecompiler {
             StringWriter writer = new StringWriter();
             PlainTextOutput output = new PlainTextOutput(writer);
             output.setUnicodeOutputEnabled(decompilationOptions.getSettings().isUnicodeOutputEnabled());
-            decompilationOptions.getSettings().getLanguage().decompileType(resolvedType, (ITextOutput) output, decompilationOptions);
+            TypeDecompilationResults results = decompilationOptions.getSettings().getLanguage().decompileType(resolvedType, (ITextOutput) output, decompilationOptions);
             writer.flush();
             writer.close();
             String context = writer.toString();
             try {
-                return JavaParserFormater.format(context) + "\n" + DECOMPILED_HEADER;
+                return JavaParserFormater.format(context, results.getLineNumberPositions()) + "\n" + DECOMPILED_HEADER;
             } catch (Exception e) {
                 StringWriter sw = new StringWriter();
                 e.printStackTrace(new PrintWriter(sw));
-                return context + "\n" + DECOMPILED_HEADER + "//Formater is LineNumberFormatter\n //JavaParserFormater Exception as below" + sw.toString();
+                return context + "\n" + DECOMPILED_HEADER + "//JavaParserFormater Exception as below\n" + sw.toString();
             }
         } catch (Throwable t) {
             throw new CoreException(new Status(4, "com.benjamin.su.decompiler.ProcyonDecompiler", "Error decompiling", t));
