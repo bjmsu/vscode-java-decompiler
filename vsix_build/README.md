@@ -4,6 +4,9 @@ Decompile Java class files using **[Vineflower](https://github.com/Vineflower/vi
 
 ## Features
 
+### 2026.12 (0.1.6)
+- **Ctrl+click entries in the JAR listing** — every file line of the JAR listing document is a link that opens the entry (classes are decompiled) like the JAR / WAR browser does
+
 ### 2026.12 (0.1.5)
 - **Breakpoints in classes opened from the JAR / WAR browser** — if the archive is on a project's classpath, the class now opens as a `jdt://` document, so the Java debugger can verify breakpoints set in the decompiled code (classes in archives outside the classpath still open as before)
 

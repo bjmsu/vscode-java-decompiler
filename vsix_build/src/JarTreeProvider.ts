@@ -16,6 +16,33 @@ function isArchive(name: string): boolean {
     return name.endsWith('.jar') || name.endsWith('.war') || name.endsWith('.zip');
 }
 
+export function entryUri(jarId: number, classPath: string, nestedJarEntry?: string): vscode.Uri {
+    const displayPath = classPath.endsWith('.class')
+        ? classPath.slice(0, -6) + '.java'
+        : classPath;
+    return vscode.Uri.from({
+        scheme: SCHEME,
+        authority: String(jarId),
+        path: nestedJarEntry ? `/${nestedJarEntry}!/${displayPath}` : `/${displayPath}`
+    });
+}
+
+/** The command that opens a file entry, or undefined for nested archives. */
+export function entryCommand(jarId: number, classPath: string, nestedJarEntry?: string): vscode.Command | undefined {
+    if (isArchive(classPath)) return undefined;
+    const uri = entryUri(jarId, classPath, nestedJarEntry);
+    const isClass = classPath.endsWith('.class');
+    const baseName = path.basename(classPath, isClass ? '.class' : '');
+    const dollarIdx = isClass ? baseName.indexOf('$') : -1;
+    if (dollarIdx !== -1) {
+        return { command: 'decompile-java.openEntry', title: 'Open', arguments: [uri, baseName.slice(dollarIdx + 1)] };
+    }
+    if (isClass && !nestedJarEntry) {
+        return { command: 'decompile-java.openEntry', title: 'Open', arguments: [uri] };
+    }
+    return { command: 'vscode.open', title: 'Open', arguments: [uri] };
+}
+
 export class JarTreeProvider implements vscode.TreeDataProvider<JarNode> {
     private readonly _onDidChangeTreeData =
         new vscode.EventEmitter<JarNode | undefined | void>();
@@ -38,12 +65,14 @@ export class JarTreeProvider implements vscode.TreeDataProvider<JarNode> {
         return !!node.isNestedArchive;
     }
 
-    addJar(jarPath: string): void {
-        if (this.jarPathToId.has(jarPath)) return;
+    addJar(jarPath: string): number {
+        const existing = this.jarPathToId.get(jarPath);
+        if (existing !== undefined) return existing;
         const id = this.nextId++;
         this.idToJarPath.set(id, jarPath);
         this.jarPathToId.set(jarPath, id);
         this._onDidChangeTreeData.fire();
+        return id;
     }
 
     removeJar(id: number): void {
@@ -171,37 +200,10 @@ export class JarTreeProvider implements vscode.TreeDataProvider<JarNode> {
             return item;
         }
 
-        const isClass = node.classPath.endsWith('.class');
-        const displayPath = isClass
-            ? node.classPath.slice(0, -6) + '.java'
-            : node.classPath;
-
-        const uriPath = node.nestedJarEntry
-            ? `/${node.nestedJarEntry}!/${displayPath}`
-            : `/${displayPath}`;
-
-        const uri = vscode.Uri.from({
-            scheme: SCHEME,
-            authority: String(node.jarId),
-            path: uriPath
-        });
+        const uri = entryUri(node.jarId, node.classPath, node.nestedJarEntry);
         const item = new vscode.TreeItem(uri);
         item.collapsibleState = vscode.TreeItemCollapsibleState.None;
-        if (!isArchive(node.classPath)) {
-            const baseName = path.basename(node.classPath, isClass ? '.class' : '');
-            const dollarIdx = isClass ? baseName.indexOf('$') : -1;
-            if (dollarIdx !== -1) {
-                item.command = {
-                    command: 'decompile-java.openEntry',
-                    title: 'Open',
-                    arguments: [uri, baseName.slice(dollarIdx + 1)]
-                };
-            } else if (isClass && !node.nestedJarEntry) {
-                item.command = { command: 'decompile-java.openEntry', title: 'Open', arguments: [uri] };
-            } else {
-                item.command = { command: 'vscode.open', title: 'Open', arguments: [uri] };
-            }
-        }
+        item.command = entryCommand(node.jarId, node.classPath, node.nestedJarEntry);
         return item;
     }
 

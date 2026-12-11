@@ -1,9 +1,9 @@
 import * as vscode from 'vscode';
 import * as os from 'os';
 import * as path from 'path';
-import { SCHEME, JarTreeProvider, JarNode } from './JarTreeProvider';
+import { SCHEME, JarTreeProvider, JarNode, entryCommand } from './JarTreeProvider';
 import { JarFileSystemProvider } from './JarFileSystemProvider';
-import { JAR_LISTING_SCHEME, JarContentProvider } from './JarContentProvider';
+import { JAR_LISTING_SCHEME, JarContentProvider, JarListingLinkProvider, OPEN_LISTING_ENTRY_COMMAND } from './JarContentProvider';
 
 function escapeHtml(text: string): string {
     return text
@@ -138,7 +138,17 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.workspace.registerTextDocumentContentProvider(
             JAR_LISTING_SCHEME,
             new JarContentProvider()
-        )
+        ),
+        vscode.languages.registerDocumentLinkProvider(
+            { scheme: JAR_LISTING_SCHEME },
+            new JarListingLinkProvider()
+        ),
+        vscode.commands.registerCommand(OPEN_LISTING_ENTRY_COMMAND, async (jarPath: string, entry: string) => {
+            const command = entryCommand(treeProvider.addJar(jarPath), entry);
+            if (command) {
+                await vscode.commands.executeCommand(command.command, ...(command.arguments ?? []));
+            }
+        })
     );
 
 
