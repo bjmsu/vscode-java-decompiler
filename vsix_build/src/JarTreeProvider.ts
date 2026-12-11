@@ -196,6 +196,8 @@ export class JarTreeProvider implements vscode.TreeDataProvider<JarNode> {
                     title: 'Open',
                     arguments: [uri, baseName.slice(dollarIdx + 1)]
                 };
+            } else if (isClass && !node.nestedJarEntry) {
+                item.command = { command: 'decompile-java.openEntry', title: 'Open', arguments: [uri] };
             } else {
                 item.command = { command: 'vscode.open', title: 'Open', arguments: [uri] };
             }

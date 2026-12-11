@@ -189,9 +189,26 @@ export function activate(context: vscode.ExtensionContext): void {
         })
     );
 
+    // 归档在项目 classpath 上时改用 jdt:// 打开，java-debug 才能在反编译代码上下断点
+    const resolveJdtUri = async (uri: vscode.Uri): Promise<vscode.Uri | undefined> => {
+        const fullPath = uri.path.replace(/^\//, '');
+        if (!fullPath.endsWith('.java') || fullPath.includes('!/')) return undefined;
+        const jarPath = treeProvider.getJarPath(parseInt(uri.authority, 10));
+        if (!jarPath) return undefined;
+        try {
+            const jdtUri = await vscode.commands.executeCommand<string>(
+                'java.execute.workspaceCommand',
+                'decompile.resolveJdtUri', jarPath, fullPath.replace(/\.java$/, '.class')
+            );
+            return jdtUri ? vscode.Uri.parse(jdtUri, true) : undefined;
+        } catch (_) {
+            return undefined;
+        }
+    };
+
     context.subscriptions.push(
         vscode.commands.registerCommand('decompile-java.openEntry', async (uri: vscode.Uri, innerSuffix?: string) => {
-            const doc = await vscode.workspace.openTextDocument(uri);
+            const doc = await vscode.workspace.openTextDocument((await resolveJdtUri(uri)) ?? uri);
             let position: vscode.Position | undefined;
 
             if (innerSuffix) {

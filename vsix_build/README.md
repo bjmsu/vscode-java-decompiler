@@ -4,6 +4,9 @@ Decompile Java class files using **[Vineflower](https://github.com/Vineflower/vi
 
 ## Features
 
+### 2026.12 (0.1.5)
+- **Breakpoints in classes opened from the JAR / WAR browser** — if the archive is on a project's classpath, the class now opens as a `jdt://` document, so the Java debugger can verify breakpoints set in the decompiled code (classes in archives outside the classpath still open as before)
+
 ### 2026.12 (0.1.4)
 - **Vineflower is now the default decompiler engine** (`java.decompiler.engine` defaults to `vineflower`; switch back to `procyon` anytime)
 - **Dedicated `VineflowerLineFormatter`** — recursive AST-guided member reordering (`static {}`, inner classes/enums/records, methods) + bidirectional line number alignment with LNDS outlier filtering and next-member ceiling protection

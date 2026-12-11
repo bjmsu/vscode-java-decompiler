@@ -1,18 +1,29 @@
 package com.benjamin.su.decompiler;
 
+import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.jdt.core.IClassFile;
+import org.eclipse.jdt.core.IJavaProject;
+import org.eclipse.jdt.core.IPackageFragmentRoot;
+import org.eclipse.jdt.core.JavaModelException;
 import org.eclipse.jdt.ls.core.internal.IDelegateCommandHandler;
+import org.eclipse.jdt.ls.core.internal.JDTUtils;
+import org.eclipse.jdt.ls.core.internal.ProjectUtils;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
@@ -28,6 +39,7 @@ public class JarCommandHandler implements IDelegateCommandHandler {
     public static final String CMD_READ_NESTED             = "decompile.readNestedEntry";
     public static final String CMD_GET_INNER_CLASS_LINE        = "decompile.getInnerClassLine";
     public static final String CMD_GET_NESTED_INNER_CLASS_LINE = "decompile.getNestedInnerClassLine";
+    public static final String CMD_RESOLVE_JDT_URI             = "decompile.resolveJdtUri";
 
     private static final DecompilerDispatcher decompiler = new DecompilerDispatcher();
     private static final Map<String, String> cache = new ConcurrentHashMap<>();
@@ -51,6 +63,8 @@ public class JarCommandHandler implements IDelegateCommandHandler {
                 return getInnerClassStartLine((String) arguments.get(0), (String) arguments.get(1));
             case CMD_GET_NESTED_INNER_CLASS_LINE:
                 return getNestedInnerClassStartLine((String) arguments.get(0), (String) arguments.get(1), (String) arguments.get(2));
+            case CMD_RESOLVE_JDT_URI:
+                return resolveJdtUri((String) arguments.get(0), (String) arguments.get(1));
             default:
                 throw new UnsupportedOperationException("Unknown command: " + commandId);
         }
@@ -164,6 +178,54 @@ public class JarCommandHandler implements IDelegateCommandHandler {
         String result = decompiler.decompileFromJar(archivePath, internalName, monitor);
         if (result != null) cache.put(key, result);
         return result;
+    }
+
+    /**
+     * 若归档在某个 Java 项目的 classpath 上，返回该类（内部类取外部主类）的 jdt:// URI，
+     * 这样 java-debug 能识别该文档并在反编译代码上下断点；否则返回 null。
+     */
+    private String resolveJdtUri(String archivePath, String classEntry) {
+        if (!classEntry.endsWith(".class")
+                || classEntry.startsWith("WEB-INF/") || classEntry.startsWith("BOOT-INF/")) {
+            return null;
+        }
+        String internalName = classEntry.substring(0, classEntry.length() - 6);
+        int slash = internalName.lastIndexOf('/');
+        String packageName = slash == -1 ? "" : internalName.substring(0, slash).replace('/', '.');
+        String simpleName = internalName.substring(slash + 1);
+        int dollarIdx = simpleName.indexOf('$');
+        if (dollarIdx != -1) {
+            simpleName = simpleName.substring(0, dollarIdx);
+        }
+
+        String target = normalizeArchivePath(archivePath);
+        for (IJavaProject project : ProjectUtils.getJavaProjects()) {
+            try {
+                for (IPackageFragmentRoot root : project.getPackageFragmentRoots()) {
+                    if (!root.isArchive()) {
+                        continue;
+                    }
+                    // 工作区内的 jar，getPath() 是 /project/x.jar 这样的工作区路径，要取磁盘位置
+                    IResource resource = root.getResource();
+                    IPath location = resource != null ? resource.getLocation() : root.getPath();
+                    if (location == null || !target.equals(normalizeArchivePath(location.toOSString()))) {
+                        continue;
+                    }
+                    IClassFile classFile = root.getPackageFragment(packageName).getClassFile(simpleName + ".class");
+                    if (classFile != null && classFile.exists()) {
+                        return JDTUtils.toUri(classFile);
+                    }
+                }
+            } catch (JavaModelException e) {
+                // 项目状态异常时跳过，继续查其它项目
+            }
+        }
+        return null;
+    }
+
+    private static String normalizeArchivePath(String p) {
+        String s = Paths.get(p).toAbsolutePath().normalize().toString();
+        return File.separatorChar == '\\' ? s.toLowerCase(Locale.ROOT) : s;
     }
 
     private int getInnerClassStartLine(String archivePath, String classEntry) throws IOException {
