@@ -1,9 +1,9 @@
 import * as vscode from 'vscode';
 import * as os from 'os';
 import * as path from 'path';
-import { SCHEME, JarTreeProvider, JarNode } from './JarTreeProvider';
+import { SCHEME, JarTreeProvider, JarNode, entryCommand } from './JarTreeProvider';
 import { JarFileSystemProvider } from './JarFileSystemProvider';
-import { JAR_LISTING_SCHEME, JarContentProvider } from './JarContentProvider';
+import { JAR_LISTING_SCHEME, JarContentProvider, JarListingLinkProvider, OPEN_LISTING_ENTRY_COMMAND } from './JarContentProvider';
 
 function escapeHtml(text: string): string {
     return text
@@ -138,7 +138,17 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.workspace.registerTextDocumentContentProvider(
             JAR_LISTING_SCHEME,
             new JarContentProvider()
-        )
+        ),
+        vscode.languages.registerDocumentLinkProvider(
+            { scheme: JAR_LISTING_SCHEME },
+            new JarListingLinkProvider()
+        ),
+        vscode.commands.registerCommand(OPEN_LISTING_ENTRY_COMMAND, async (jarPath: string, entry: string) => {
+            const command = entryCommand(treeProvider.addJar(jarPath), entry);
+            if (command) {
+                await vscode.commands.executeCommand(command.command, ...(command.arguments ?? []));
+            }
+        })
     );
 
 
@@ -189,9 +199,26 @@ export function activate(context: vscode.ExtensionContext): void {
         })
     );
 
+    // 归档在项目 classpath 上时改用 jdt:// 打开，java-debug 才能在反编译代码上下断点
+    const resolveJdtUri = async (uri: vscode.Uri): Promise<vscode.Uri | undefined> => {
+        const fullPath = uri.path.replace(/^\//, '');
+        if (!fullPath.endsWith('.java') || fullPath.includes('!/')) return undefined;
+        const jarPath = treeProvider.getJarPath(parseInt(uri.authority, 10));
+        if (!jarPath) return undefined;
+        try {
+            const jdtUri = await vscode.commands.executeCommand<string>(
+                'java.execute.workspaceCommand',
+                'decompile.resolveJdtUri', jarPath, fullPath.replace(/\.java$/, '.class')
+            );
+            return jdtUri ? vscode.Uri.parse(jdtUri, true) : undefined;
+        } catch (_) {
+            return undefined;
+        }
+    };
+
     context.subscriptions.push(
         vscode.commands.registerCommand('decompile-java.openEntry', async (uri: vscode.Uri, innerSuffix?: string) => {
-            const doc = await vscode.workspace.openTextDocument(uri);
+            const doc = await vscode.workspace.openTextDocument((await resolveJdtUri(uri)) ?? uri);
             let position: vscode.Position | undefined;
 
             if (innerSuffix) {

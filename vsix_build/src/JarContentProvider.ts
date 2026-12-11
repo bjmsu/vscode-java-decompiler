@@ -37,3 +37,26 @@ export class JarContentProvider implements vscode.TextDocumentContentProvider {
         ].join('\n');
     }
 }
+
+export const OPEN_LISTING_ENTRY_COMMAND = 'decompile-java.openListingEntry';
+
+/** Makes every entry line of a JAR listing Ctrl+clickable. */
+export class JarListingLinkProvider implements vscode.DocumentLinkProvider {
+    provideDocumentLinks(document: vscode.TextDocument): vscode.DocumentLink[] {
+        const jarPath = document.uri.path;
+        const links: vscode.DocumentLink[] = [];
+        for (let i = 0; i < document.lineCount; i++) {
+            const line = document.lineAt(i);
+            const entry = line.text.trim();
+            if (!entry || entry.startsWith('JAR: ') || entry.startsWith('Total: ') || entry.startsWith('─')
+                || entry.endsWith('/') || /\.(jar|war|zip)$/.test(entry)) {
+                continue;
+            }
+            const args = encodeURIComponent(JSON.stringify([jarPath, entry]));
+            const link = new vscode.DocumentLink(line.range, vscode.Uri.parse(`command:${OPEN_LISTING_ENTRY_COMMAND}?${args}`));
+            link.tooltip = 'Open';
+            links.push(link);
+        }
+        return links;
+    }
+}

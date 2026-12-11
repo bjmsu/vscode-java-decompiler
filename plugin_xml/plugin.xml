@@ -15,6 +15,7 @@
          <command id="decompile.readNestedEntry"/>
          <command id="decompile.getInnerClassLine"/>
          <command id="decompile.getNestedInnerClassLine"/>
+         <command id="decompile.resolveJdtUri"/>
       </delegateCommandHandler>
    </extension>
 </plugin>
